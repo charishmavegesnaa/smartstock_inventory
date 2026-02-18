@@ -1,0 +1,272 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Smart Inventory Management System{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+    <div class="page-header">
+        <h1>Dashboard</h1>
+        <p>Welcome to Smart Inventory Management System</p>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="summary-cards">
+        <div class="stat-card">
+            <div class="stat-icon blue">
+                <i class="fas fa-box"></i>
+            </div>
+            <div class="stat-content">
+                <h3 id="total-products">0</h3>
+                <p>Total Products</p>
+            </div>
+        </div>
+        
+        <div class="stat-card">
+            <div class="stat-icon green">
+                <i class="fas fa-warehouse"></i>
+            </div>
+            <div class="stat-content">
+                <h3 id="total-stock">0</h3>
+                <p>Total Stock Quantity</p>
+            </div>
+        </div>
+        
+        <div class="stat-card">
+            <div class="stat-icon orange">
+                <i class="fas fa-exclamation-triangle"></i>
+            </div>
+            <div class="stat-content">
+                <h3 id="low-stock-items">0</h3>
+                <p>Low Stock Items</p>
+            </div>
+        </div>
+        
+        <div class="stat-card">
+            <div class="stat-icon purple">
+                <i class="fas fa-shopping-cart"></i>
+            </div>
+            <div class="stat-content">
+                <h3 id="today-sales">0</h3>
+                <p>Today's Sales</p>
+            </div>
+        </div>
+        
+        <div class="stat-card">
+            <div class="stat-icon red">
+                <i class="fas fa-receipt"></i>
+            </div>
+            <div class="stat-content">
+                <h3 id="total-transactions">0</h3>
+                <p>Total Transactions</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Section -->
+    <div class="charts-section">
+        <div class="chart-container">
+            <div class="chart-header">
+                <h3>Sales Overview</h3>
+                <select class="form-select form-select-sm" style="width: auto;">
+                    <option>Last 7 days</option>
+                    <option>Last 30 days</option>
+                    <option>Last 3 months</option>
+                </select>
+            </div>
+            <canvas id="salesChart"></canvas>
+        </div>
+        
+        <div class="chart-container">
+            <div class="chart-header">
+                <h3>Inventory Status</h3>
+            </div>
+            <canvas id="inventoryChart"></canvas>
+        </div>
+    </div>
+
+    <div class="charts-section">
+        <div class="chart-container">
+            <div class="chart-header">
+                <h3>Top Selling Products</h3>
+            </div>
+            <canvas id="topProductsChart"></canvas>
+        </div>
+    </div>
+
+    <!-- Alerts Section -->
+    <div class="alerts-section">
+        <div class="alerts-panel">
+            <div class="panel-header">
+                <h3>Low Stock Warnings</h3>
+                <a href="/alerts" class="view-all">View All</a>
+            </div>
+            <div class="alerts-list" id="low-stock-alerts">
+                <div class="alert-item">
+                    <i class="fas fa-exclamation-circle warning"></i>
+                    <div class="alert-content">
+                        <strong>Product A</strong>
+                        <p>Stock level: 5 units (Min: 10)</p>
+                    </div>
+                    <span class="alert-time">2 hours ago</span>
+                </div>
+                <div class="alert-item">
+                    <i class="fas fa-exclamation-circle danger"></i>
+                    <div class="alert-content">
+                        <strong>Product B</strong>
+                        <p>Stock level: 2 units (Min: 15)</p>
+                    </div>
+                    <span class="alert-time">5 hours ago</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="notification-panel">
+            <div class="panel-header">
+                <h3>Recent Notifications</h3>
+            </div>
+            <div class="notifications-list">
+                <div class="notification-item">
+                    <i class="fas fa-check-circle success"></i>
+                    <div class="notification-content">
+                        <strong>Sale Completed</strong>
+                        <p>Order #1234 processed successfully</p>
+                    </div>
+                    <span class="notification-time">10 min ago</span>
+                </div>
+                <div class="notification-item">
+                    <i class="fas fa-info-circle info"></i>
+                    <div class="notification-content">
+                        <strong>System Update</strong>
+                        <p>New features added to inventory</p>
+                    </div>
+                    <span class="notification-time">1 hour ago</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="quick-actions">
+        <h3>Quick Actions</h3>
+        <div class="action-buttons">
+            <button class="action-btn" onclick="window.location.href='/products'">
+                <i class="fas fa-plus-circle"></i>
+                <span>Add Product</span>
+            </button>
+            <button class="action-btn" onclick="window.location.href='/sales'">
+                <i class="fas fa-shopping-cart"></i>
+                <span>Record Sale</span>
+            </button>
+            <button class="action-btn" onclick="window.location.href='/reports'">
+                <i class="fas fa-file-alt"></i>
+                <span>Generate Report</span>
+            </button>
+            <button class="action-btn" onclick="window.location.href='/alerts'">
+                <i class="fas fa-exclamation-triangle"></i>
+                <span>View Low Stock</span>
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Load dashboard statistics
+async function loadDashboardStats() {
+    try {
+        const response = await fetch('/api/dashboard/stats');
+        const data = await response.json();
+        
+        document.getElementById('total-products').textContent = data.total_products;
+        document.getElementById('total-stock').textContent = data.total_stock;
+        document.getElementById('low-stock-items').textContent = data.low_stock_items;
+        document.getElementById('today-sales').textContent = data.today_sales;
+        document.getElementById('total-transactions').textContent = data.total_transactions;
+    } catch (error) {
+        console.error('Error loading dashboard stats:', error);
+    }
+}
+
+// Initialize charts
+function initCharts() {
+    // Sales Chart
+    const salesCtx = document.getElementById('salesChart').getContext('2d');
+    new Chart(salesCtx, {
+        type: 'line',
+        data: {
+            labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+            datasets: [{
+                label: 'Sales',
+                data: [1200, 1900, 3000, 2500, 2700, 3500, 3200],
+                borderColor: '#4A90E2',
+                backgroundColor: 'rgba(74, 144, 226, 0.1)',
+                tension: 0.4
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    display: false
+                }
+            }
+        }
+    });
+
+    // Inventory Chart
+    const inventoryCtx = document.getElementById('inventoryChart').getContext('2d');
+    new Chart(inventoryCtx, {
+        type: 'doughnut',
+        data: {
+            labels: ['In Stock', 'Low Stock', 'Out of Stock'],
+            datasets: [{
+                data: [65, 25, 10],
+                backgroundColor: ['#27AE60', '#F39C12', '#E74C3C']
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    position: 'bottom'
+                }
+            }
+        }
+    });
+
+    // Top Products Chart
+    const topProductsCtx = document.getElementById('topProductsChart').getContext('2d');
+    new Chart(topProductsCtx, {
+        type: 'bar',
+        data: {
+            labels: ['Product A', 'Product B', 'Product C', 'Product D', 'Product E'],
+            datasets: [{
+                label: 'Units Sold',
+                data: [45, 38, 32, 28, 25],
+                backgroundColor: '#4A90E2'
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    display: false
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true
+                }
+            }
+        }
+    });
+}
+
+// Initialize dashboard
+document.addEventListener('DOMContentLoaded', function() {
+    loadDashboardStats();
+    initCharts();
+});
+</script>
+{% endblock %}

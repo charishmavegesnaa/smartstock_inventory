@@ -1,0 +1,136 @@
+{% extends "employee/base.html" %}
+
+{% block title %}Products View - Smart Inventory Management System{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+    <div class="page-header">
+        <h1>Products View</h1>
+        <p>View all products and their stock status</p>
+    </div>
+
+    <!-- Search and Filter Section -->
+    <div class="search-filter-section">
+        <div class="search-bar">
+            <div class="input-group">
+                <span class="input-group-text">
+                    <i class="fas fa-search"></i>
+                </span>
+                <input type="text" class="form-control" placeholder="Search products..." id="searchInput">
+            </div>
+        </div>
+        
+        <div class="filter-bar">
+            <select class="form-select" id="categoryFilter">
+                <option value="">All Categories</option>
+                <option value="electronics">Electronics</option>
+                <option value="furniture">Furniture</option>
+                <option value="stationery">Stationery</option>
+            </select>
+            
+            <select class="form-select" id="stockFilter">
+                <option value="">All Stock Status</option>
+                <option value="in-stock">In Stock</option>
+                <option value="low-stock">Low Stock</option>
+                <option value="out-stock">Out of Stock</option>
+            </select>
+            
+            <button class="btn btn-primary" onclick="filterProducts()">
+                <i class="fas fa-filter"></i> Apply Filters
+            </button>
+        </div>
+    </div>
+
+    <!-- Products Table -->
+    <div class="table-container">
+        <table class="table table-hover">
+            <thead>
+                <tr>
+                    <th>Product ID</th>
+                    <th>Product Name</th>
+                    <th>Category</th>
+                    <th>Current Stock</th>
+                    <th>Price</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody id="productTableBody">
+                <tr>
+                    <td>#001</td>
+                    <td>Laptop</td>
+                    <td>Electronics</td>
+                    <td>5</td>
+                    <td>$999.99</td>
+                    <td><span class="status-badge low-stock">Low Stock</span></td>
+                </tr>
+                <tr>
+                    <td>#002</td>
+                    <td>Mouse</td>
+                    <td>Electronics</td>
+                    <td>50</td>
+                    <td>$29.99</td>
+                    <td><span class="status-badge in-stock">In Stock</span></td>
+                </tr>
+                <tr>
+                    <td>#003</td>
+                    <td>Keyboard</td>
+                    <td>Electronics</td>
+                    <td>25</td>
+                    <td>$79.99</td>
+                    <td><span class="status-badge in-stock">In Stock</span></td>
+                </tr>
+                <tr>
+                    <td>#004</td>
+                    <td>Monitor</td>
+                    <td>Electronics</td>
+                    <td>0</td>
+                    <td>$299.99</td>
+                    <td><span class="status-badge out-stock">Out of Stock</span></td>
+                </tr>
+                <tr>
+                    <td>#005</td>
+                    <td>Desk Chair</td>
+                    <td>Furniture</td>
+                    <td>15</td>
+                    <td>$199.99</td>
+                    <td><span class="status-badge in-stock">In Stock</span></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+function filterProducts() {
+    const searchValue = document.getElementById('searchInput').value.toLowerCase();
+    const categoryValue = document.getElementById('categoryFilter').value;
+    const stockValue = document.getElementById('stockFilter').value;
+    
+    const rows = document.querySelectorAll('#productTableBody tr');
+    
+    rows.forEach(row => {
+        const productName = row.cells[1].textContent.toLowerCase();
+        const category = row.cells[2].textContent.toLowerCase();
+        const status = row.cells[5].textContent.toLowerCase();
+        
+        let showRow = true;
+        
+        if (searchValue && !productName.includes(searchValue)) {
+            showRow = false;
+        }
+        
+        if (categoryValue && category !== categoryValue.toLowerCase()) {
+            showRow = false;
+        }
+        
+        if (stockValue && !status.includes(stockValue.replace('-', ' '))) {
+            showRow = false;
+        }
+        
+        row.style.display = showRow ? '' : 'none';
+    });
+}
+
+document.getElementById('searchInput').addEventListener('input', filterProducts);
+</script>
+{% endblock %}

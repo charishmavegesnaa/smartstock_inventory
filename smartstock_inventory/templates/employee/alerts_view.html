@@ -1,0 +1,407 @@
+{% extends "employee/base.html" %}
+
+{% block title %}Alerts View - Smart Inventory Management System{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+    <div class="page-header">
+        <h1>Alerts View</h1>
+        <p>View and manage inventory alerts</p>
+    </div>
+
+    <!-- Filter Section -->
+    <div class="search-filter-section">
+        <div class="row">
+            <div class="col-md-3">
+                <label class="form-label">Alert Type</label>
+                <select class="form-select" id="alertTypeFilter" onchange="filterAlerts()">
+                    <option value="">All Types</option>
+                    <option value="low-stock">Low Stock</option>
+                    <option value="out-stock">Out of Stock</option>
+                    <option value="stock-update">Stock Update</option>
+                    <option value="sale">New Sale</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Priority</label>
+                <select class="form-select" id="priorityFilter" onchange="filterAlerts()">
+                    <option value="">All Priorities</option>
+                    <option value="critical">Critical</option>
+                    <option value="high">High</option>
+                    <option value="medium">Medium</option>
+                    <option value="low">Low</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Status</label>
+                <select class="form-select" id="statusFilter" onchange="filterAlerts()">
+                    <option value="">All Status</option>
+                    <option value="active">Active</option>
+                    <option value="resolved">Resolved</option>
+                    <option value="dismissed">Dismissed</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Date Range</label>
+                <select class="form-select" id="dateFilter" onchange="filterAlerts()">
+                    <option value="">All Time</option>
+                    <option value="today">Today</option>
+                    <option value="week">This Week</option>
+                    <option value="month">This Month</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alert Statistics -->
+    <div class="summary-cards mb-4">
+        <div class="stat-card">
+            <div class="stat-icon red">
+                <i class="fas fa-exclamation-triangle"></i>
+            </div>
+            <div class="stat-content">
+                <h3 id="criticalAlerts">3</h3>
+                <p>Critical Alerts</p>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon orange">
+                <i class="fas fa-bell"></i>
+            </div>
+            <div class="stat-content">
+                <h3 id="activeAlerts">12</h3>
+                <p>Active Alerts</p>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon green">
+                <i class="fas fa-check-circle"></i>
+            </div>
+            <div class="stat-content">
+                <h3 id="resolvedToday">8</h3>
+                <p>Resolved Today</p>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon blue">
+                <i class="fas fa-clock"></i>
+            </div>
+            <div class="stat-content">
+                <h3 id="pendingAction">5</h3>
+                <p>Pending Action</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alerts List -->
+    <div class="table-container">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="card-title mb-0">Alerts List</h5>
+                    <div class="btn-group">
+                        <button class="btn btn-sm btn-outline-success" onclick="markAllAsRead()">
+                            <i class="fas fa-check-double"></i> Mark All Read
+                        </button>
+                        <button class="btn btn-sm btn-outline-primary" onclick="refreshAlerts()">
+                            <i class="fas fa-sync"></i> Refresh
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="table-responsive">
+                    <table class="table table-hover" id="alertsTable">
+                        <thead>
+                            <tr>
+                                <th>
+                                    <input type="checkbox" id="selectAll" onchange="toggleSelectAll()">
+                                </th>
+                                <th>Priority</th>
+                                <th>Type</th>
+                                <th>Message</th>
+                                <th>Product</th>
+                                <th>Status</th>
+                                <th>Created</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="alertsTableBody">
+                            <tr data-priority="critical" data-type="low-stock" data-status="active" data-date="today">
+                                <td><input type="checkbox" class="alert-checkbox"></td>
+                                <td><span class="badge bg-danger">Critical</span></td>
+                                <td><i class="fas fa-exclamation-triangle text-danger"></i> Low Stock</td>
+                                <td>
+                                    <strong>Laptop</strong> is running low on stock (5 remaining)
+                                    <br><small class="text-muted">Restock recommended immediately</small>
+                                </td>
+                                <td>Laptop</td>
+                                <td><span class="badge bg-warning">Active</span></td>
+                                <td>2 hours ago</td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <button class="btn btn-outline-success" onclick="resolveAlert(this)">
+                                            <i class="fas fa-check"></i>
+                                        </button>
+                                        <button class="btn btn-outline-secondary" onclick="dismissAlert(this)">
+                                            <i class="fas fa-times"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr data-priority="high" data-type="out-stock" data-status="active" data-date="today">
+                                <td><input type="checkbox" class="alert-checkbox"></td>
+                                <td><span class="badge bg-warning">High</span></td>
+                                <td><i class="fas fa-times-circle text-warning"></i> Out of Stock</td>
+                                <td>
+                                    <strong>Monitor</strong> is out of stock (0 remaining)
+                                    <br><small class="text-muted">Cannot process sales until restocked</small>
+                                </td>
+                                <td>Monitor</td>
+                                <td><span class="badge bg-warning">Active</span></td>
+                                <td>4 hours ago</td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <button class="btn btn-outline-success" onclick="resolveAlert(this)">
+                                            <i class="fas fa-check"></i>
+                                        </button>
+                                        <button class="btn btn-outline-secondary" onclick="dismissAlert(this)">
+                                            <i class="fas fa-times"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr data-priority="medium" data-type="stock-update" data-status="resolved" data-date="today">
+                                <td><input type="checkbox" class="alert-checkbox"></td>
+                                <td><span class="badge bg-info">Medium</span></td>
+                                <td><i class="fas fa-plus-circle text-info"></i> Stock Update</td>
+                                <td>
+                                    <strong>Mouse</strong> stock updated to 50 units
+                                    <br><small class="text-muted">Added 25 units to inventory</small>
+                                </td>
+                                <td>Mouse</td>
+                                <td><span class="badge bg-success">Resolved</span></td>
+                                <td>6 hours ago</td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <button class="btn btn-outline-primary" onclick="viewDetails(this)">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr data-priority="low" data-type="sale" data-status="active" data-date="week">
+                                <td><input type="checkbox" class="alert-checkbox"></td>
+                                <td><span class="badge bg-secondary">Low</span></td>
+                                <td><i class="fas fa-shopping-cart text-success"></i> New Sale</td>
+                                <td>
+                                    New sale recorded for 3 units of <strong>Keyboard</strong>
+                                    <br><small class="text-muted">Customer: Jane Smith, Total: $239.97</small>
+                                </td>
+                                <td>Keyboard</td>
+                                <td><span class="badge bg-warning">Active</span></td>
+                                <td>1 day ago</td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <button class="btn btn-outline-success" onclick="resolveAlert(this)">
+                                            <i class="fas fa-check"></i>
+                                        </button>
+                                        <button class="btn btn-outline-secondary" onclick="dismissAlert(this)">
+                                            <i class="fas fa-times"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr data-priority="medium" data-type="low-stock" data-status="active" data-date="week">
+                                <td><input type="checkbox" class="alert-checkbox"></td>
+                                <td><span class="badge bg-info">Medium</span></td>
+                                <td><i class="fas fa-exclamation-triangle text-warning"></i> Low Stock</td>
+                                <td>
+                                    <strong>Desk Chair</strong> is running low on stock (15 remaining)
+                                    <br><small class="text-muted">Consider restocking soon</small>
+                                </td>
+                                <td>Desk Chair</td>
+                                <td><span class="badge bg-warning">Active</span></td>
+                                <td>2 days ago</td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <button class="btn btn-outline-success" onclick="resolveAlert(this)">
+                                            <i class="fas fa-check"></i>
+                                        </button>
+                                        <button class="btn btn-outline-secondary" onclick="dismissAlert(this)">
+                                            <i class="fas fa-times"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Success/Error Messages -->
+<div class="alert alert-success position-fixed top-0 end-0 m-3" id="successMessage" style="display: none; z-index: 1050;">
+    Alert resolved successfully!
+</div>
+
+<div class="alert alert-danger position-fixed top-0 end-0 m-3" id="errorMessage" style="display: none; z-index: 1050;">
+    Error processing alert. Please try again.
+</div>
+
+<script>
+function filterAlerts() {
+    const typeFilter = document.getElementById('alertTypeFilter').value;
+    const priorityFilter = document.getElementById('priorityFilter').value;
+    const statusFilter = document.getElementById('statusFilter').value;
+    const dateFilter = document.getElementById('dateFilter').value;
+    
+    const rows = document.querySelectorAll('#alertsTableBody tr');
+    
+    rows.forEach(row => {
+        let showRow = true;
+        
+        if (typeFilter && row.dataset.type !== typeFilter) {
+            showRow = false;
+        }
+        
+        if (priorityFilter && row.dataset.priority !== priorityFilter) {
+            showRow = false;
+        }
+        
+        if (statusFilter && row.dataset.status !== statusFilter) {
+            showRow = false;
+        }
+        
+        if (dateFilter && row.dataset.date !== dateFilter) {
+            showRow = false;
+        }
+        
+        row.style.display = showRow ? '' : 'none';
+    });
+    
+    updateAlertCounts();
+}
+
+function toggleSelectAll() {
+    const selectAll = document.getElementById('selectAll');
+    const checkboxes = document.querySelectorAll('.alert-checkbox');
+    
+    checkboxes.forEach(checkbox => {
+        checkbox.checked = selectAll.checked;
+    });
+}
+
+function resolveAlert(button) {
+    const row = button.closest('tr');
+    const statusBadge = row.querySelector('td:nth-child(6) .badge');
+    
+    statusBadge.className = 'badge bg-success';
+    statusBadge.textContent = 'Resolved';
+    row.dataset.status = 'resolved';
+    
+    // Remove action buttons
+    const actionCell = row.querySelector('td:nth-child(8)');
+    actionCell.innerHTML = `
+        <button class="btn btn-outline-primary btn-sm" onclick="viewDetails(this)">
+            <i class="fas fa-eye"></i>
+        </button>
+    `;
+    
+    showSuccess('Alert resolved successfully!');
+    updateAlertCounts();
+}
+
+function dismissAlert(button) {
+    const row = button.closest('tr');
+    const statusBadge = row.querySelector('td:nth-child(6) .badge');
+    
+    statusBadge.className = 'badge bg-secondary';
+    statusBadge.textContent = 'Dismissed';
+    row.dataset.status = 'dismissed';
+    
+    // Remove action buttons
+    const actionCell = row.querySelector('td:nth-child(8)');
+    actionCell.innerHTML = `
+        <button class="btn btn-outline-primary btn-sm" onclick="viewDetails(this)">
+            <i class="fas fa-eye"></i>
+        </button>
+    `;
+    
+    showSuccess('Alert dismissed successfully!');
+    updateAlertCounts();
+}
+
+function viewDetails(button) {
+    const row = button.closest('tr');
+    const message = row.querySelector('td:nth-child(4)').textContent.trim();
+    
+    alert('Alert Details:\n\n' + message);
+}
+
+function markAllAsRead() {
+    const checkboxes = document.querySelectorAll('.alert-checkbox:checked');
+    
+    if (checkboxes.length === 0) {
+        showError('Please select alerts to mark as read');
+        return;
+    }
+    
+    checkboxes.forEach(checkbox => {
+        const row = checkbox.closest('tr');
+        if (row.dataset.status === 'active') {
+            resolveAlert(row.querySelector('td:nth-child(8) button'));
+        }
+    });
+    
+    document.getElementById('selectAll').checked = false;
+    showSuccess('Selected alerts marked as resolved!');
+}
+
+function refreshAlerts() {
+    showSuccess('Alerts refreshed successfully!');
+    updateAlertCounts();
+}
+
+function updateAlertCounts() {
+    const visibleRows = document.querySelectorAll('#alertsTableBody tr[style=""]');
+    const criticalCount = document.querySelectorAll('#alertsTableBody tr[data-priority="critical"][style=""]').length;
+    const activeCount = document.querySelectorAll('#alertsTableBody tr[data-status="active"][style=""]').length;
+    const resolvedCount = document.querySelectorAll('#alertsTableBody tr[data-status="resolved"][data-date="today"][style=""]').length;
+    const pendingCount = document.querySelectorAll('#alertsTableBody tr[data-status="active"][style=""]').length;
+    
+    document.getElementById('criticalAlerts').textContent = criticalCount;
+    document.getElementById('activeAlerts').textContent = activeCount;
+    document.getElementById('resolvedToday').textContent = resolvedCount;
+    document.getElementById('pendingAction').textContent = pendingCount;
+}
+
+function showSuccess(message) {
+    const successMessage = document.getElementById('successMessage');
+    successMessage.textContent = message;
+    successMessage.style.display = 'block';
+    document.getElementById('errorMessage').style.display = 'none';
+    
+    setTimeout(() => {
+        successMessage.style.display = 'none';
+    }, 3000);
+}
+
+function showError(message) {
+    const errorMessage = document.getElementById('errorMessage');
+    errorMessage.textContent = message;
+    errorMessage.style.display = 'block';
+    document.getElementById('successMessage').style.display = 'none';
+    
+    setTimeout(() => {
+        errorMessage.style.display = 'none';
+    }, 3000);
+}
+
+// Initialize counts on page load
+document.addEventListener('DOMContentLoaded', function() {
+    updateAlertCounts();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,742 @@
+{% extends "base.html" %}
+
+{% block title %}Alerts - Smart Inventory Management System{% endblock %}
+
+{% block content %}
+<div class="alerts-container">
+    <div class="page-header">
+        <h1>Alerts & Notifications</h1>
+        <p>Manage system alerts and notifications</p>
+    </div>
+
+    <!-- Alert Statistics -->
+    <div class="alert-stats">
+        <div class="stat-card">
+            <div class="stat-icon red">
+                <i class="fas fa-exclamation-circle"></i>
+            </div>
+            <div class="stat-content">
+                <h3 id="critical-alerts">0</h3>
+                <p>Critical Alerts</p>
+            </div>
+        </div>
+        
+        <div class="stat-card">
+            <div class="stat-icon orange">
+                <i class="fas fa-exclamation-triangle"></i>
+            </div>
+            <div class="stat-content">
+                <h3 id="warning-alerts">0</h3>
+                <p>Warning Alerts</p>
+            </div>
+        </div>
+        
+        <div class="stat-card">
+            <div class="stat-icon blue">
+                <i class="fas fa-info-circle"></i>
+            </div>
+            <div class="stat-content">
+                <h3 id="info-alerts">0</h3>
+                <p>Info Alerts</p>
+            </div>
+        </div>
+        
+        <div class="stat-card">
+            <div class="stat-icon green">
+                <i class="fas fa-check-circle"></i>
+            </div>
+            <div class="stat-content">
+                <h3 id="resolved-alerts">0</h3>
+                <p>Resolved Today</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filter Controls -->
+    <div class="filter-controls">
+        <div class="filter-group">
+            <label>Priority:</label>
+            <select class="form-select" id="priorityFilter">
+                <option value="">All Priorities</option>
+                <option value="critical">Critical</option>
+                <option value="warning">Warning</option>
+                <option value="info">Info</option>
+            </select>
+        </div>
+        
+        <div class="filter-group">
+            <label>Status:</label>
+            <select class="form-select" id="statusFilter">
+                <option value="">All Status</option>
+                <option value="active">Active</option>
+                <option value="resolved">Resolved</option>
+            </select>
+        </div>
+        
+        <div class="filter-group">
+            <label>Type:</label>
+            <select class="form-select" id="typeFilter">
+                <option value="">All Types</option>
+                <option value="low_stock">Low Stock</option>
+                <option value="out_of_stock">Out of Stock</option>
+                <option value="system">System</option>
+                <option value="sales">Sales</option>
+            </select>
+        </div>
+        
+        <button class="btn btn-primary" onclick="refreshAlerts()">
+            <i class="fas fa-sync-alt"></i> Refresh
+        </button>
+    </div>
+
+    <!-- Alerts List -->
+    <div class="alerts-list">
+        <div class="list-header">
+            <h3>Active Alerts</h3>
+            <div class="bulk-actions">
+                <button class="btn btn-sm btn-outline-success" onclick="markAllAsRead()">
+                    <i class="fas fa-check-double"></i> Mark All as Read
+                </button>
+                <button class="btn btn-sm btn-outline-warning" onclick="resolveAllAlerts()">
+                    <i class="fas fa-check"></i> Resolve All
+                </button>
+            </div>
+        </div>
+        
+        <div id="alertsContainer">
+            <!-- Alerts will be loaded here -->
+        </div>
+    </div>
+
+    <!-- Alert History -->
+    <div class="alert-history">
+        <div class="list-header">
+            <h3>Alert History</h3>
+            <select class="form-select" id="historyFilter" style="width: auto;">
+                <option value="today">Today</option>
+                <option value="week">This Week</option>
+                <option value="month">This Month</option>
+                <option value="all">All Time</option>
+            </select>
+        </div>
+        
+        <div id="historyContainer">
+            <!-- History will be loaded here -->
+        </div>
+    </div>
+</div>
+
+<!-- Alert Details Modal -->
+<div class="modal fade" id="alertModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Alert Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="alertModalBody">
+                <!-- Alert details will be loaded here -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-warning" onclick="resolveAlertFromModal()">Resolve</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let alerts = [];
+let alertHistory = [];
+let currentAlertId = null;
+
+// Load alerts
+async function loadAlerts() {
+    try {
+        const response = await fetch('/api/alerts');
+        const data = await response.json();
+        alerts = data.alerts || [];
+        displayAlerts(alerts);
+        updateAlertStats();
+        generateLowStockAlerts();
+    } catch (error) {
+        console.error('Error loading alerts:', error);
+        // Load sample data for demo
+        loadSampleAlerts();
+    }
+}
+
+// Generate low stock alerts based on products
+async function generateLowStockAlerts() {
+    try {
+        const productsResponse = await fetch('/api/products');
+        const productsData = await productsResponse.json();
+        const products = productsData.products || [];
+        
+        products.forEach(product => {
+            if (product.stock_quantity <= product.min_stock_level) {
+                const existingAlert = alerts.find(alert => 
+                    alert.product_id === product._id && 
+                    alert.type === 'low_stock' && 
+                    alert.status === 'active'
+                );
+                
+                if (!existingAlert) {
+                    const alert = {
+                        _id: 'alert_' + product._id,
+                        type: 'low_stock',
+                        message: `${product.name} is running low on stock (${product.stock_quantity} units remaining)`,
+                        priority: product.stock_quantity === 0 ? 'critical' : 'warning',
+                        product_id: product._id,
+                        product_name: product.name,
+                        status: 'active',
+                        created_at: new Date()
+                    };
+                    
+                    alerts.push(alert);
+                }
+            }
+        });
+        
+        displayAlerts(alerts);
+        updateAlertStats();
+    } catch (error) {
+        console.error('Error generating low stock alerts:', error);
+    }
+}
+
+// Load sample alerts for demo
+function loadSampleAlerts() {
+    alerts = [
+        {
+            _id: '1',
+            type: 'low_stock',
+            message: 'Product A is running low on stock (5 units remaining)',
+            priority: 'warning',
+            product_id: 'prod1',
+            product_name: 'Product A',
+            status: 'active',
+            created_at: new Date(Date.now() - 2 * 60 * 60 * 1000)
+        },
+        {
+            _id: '2',
+            type: 'out_of_stock',
+            message: 'Product B is out of stock',
+            priority: 'critical',
+            product_id: 'prod2',
+            product_name: 'Product B',
+            status: 'active',
+            created_at: new Date(Date.now() - 5 * 60 * 60 * 1000)
+        },
+        {
+            _id: '3',
+            type: 'system',
+            message: 'Database backup completed successfully',
+            priority: 'info',
+            product_id: null,
+            product_name: null,
+            status: 'active',
+            created_at: new Date(Date.now() - 30 * 60 * 1000)
+        }
+    ];
+    
+    displayAlerts(alerts);
+    updateAlertStats();
+}
+
+// Display alerts
+function displayAlerts(alertsToDisplay) {
+    const container = document.getElementById('alertsContainer');
+    
+    if (alertsToDisplay.length === 0) {
+        container.innerHTML = '<div class="no-alerts"><i class="fas fa-check-circle"></i><p>No active alerts</p></div>';
+        return;
+    }
+    
+    container.innerHTML = alertsToDisplay.map(alert => `
+        <div class="alert-item ${alert.priority}" data-id="${alert._id}">
+            <div class="alert-icon">
+                ${getAlertIcon(alert.type, alert.priority)}
+            </div>
+            <div class="alert-content">
+                <div class="alert-header">
+                    <h4>${getAlertTitle(alert.type, alert.product_name)}</h4>
+                    <span class="alert-time">${formatTimeAgo(alert.created_at)}</span>
+                </div>
+                <p class="alert-message">${alert.message}</p>
+                <div class="alert-meta">
+                    <span class="priority-badge ${alert.priority}">${alert.priority.toUpperCase()}</span>
+                    <span class="type-badge">${alert.type.replace('_', ' ').toUpperCase()}</span>
+                </div>
+            </div>
+            <div class="alert-actions">
+                <button class="btn btn-sm btn-outline-primary" onclick="viewAlertDetails('${alert._id}')">
+                    <i class="fas fa-eye"></i>
+                </button>
+                <button class="btn btn-sm btn-outline-success" onclick="resolveAlert('${alert._id}')">
+                    <i class="fas fa-check"></i>
+                </button>
+            </div>
+        </div>
+    `).join('');
+}
+
+// Get alert icon
+function getAlertIcon(type, priority) {
+    const icons = {
+        'low_stock': '<i class="fas fa-exclamation-triangle"></i>',
+        'out_of_stock': '<i class="fas fa-times-circle"></i>',
+        'system': '<i class="fas fa-info-circle"></i>',
+        'sales': '<i class="fas fa-shopping-cart"></i>'
+    };
+    
+    return icons[type] || '<i class="fas fa-bell"></i>';
+}
+
+// Get alert title
+function getAlertTitle(type, productName) {
+    const titles = {
+        'low_stock': `Low Stock: ${productName}`,
+        'out_of_stock': `Out of Stock: ${productName}`,
+        'system': 'System Notification',
+        'sales': 'Sales Alert'
+    };
+    
+    return titles[type] || 'Alert';
+}
+
+// Update alert statistics
+function updateAlertStats() {
+    const critical = alerts.filter(a => a.priority === 'critical' && a.status === 'active').length;
+    const warning = alerts.filter(a => a.priority === 'warning' && a.status === 'active').length;
+    const info = alerts.filter(a => a.priority === 'info' && a.status === 'active').length;
+    const resolved = alerts.filter(a => a.status === 'resolved').length;
+    
+    document.getElementById('critical-alerts').textContent = critical;
+    document.getElementById('warning-alerts').textContent = warning;
+    document.getElementById('info-alerts').textContent = info;
+    document.getElementById('resolved-alerts').textContent = resolved;
+}
+
+// View alert details
+function viewAlertDetails(alertId) {
+    const alert = alerts.find(a => a._id === alertId);
+    if (!alert) return;
+    
+    currentAlertId = alertId;
+    
+    const modalBody = document.getElementById('alertModalBody');
+    modalBody.innerHTML = `
+        <div class="alert-detail">
+            <div class="detail-row">
+                <label>Type:</label>
+                <span>${alert.type.replace('_', ' ').toUpperCase()}</span>
+            </div>
+            <div class="detail-row">
+                <label>Priority:</label>
+                <span class="priority-badge ${alert.priority}">${alert.priority.toUpperCase()}</span>
+            </div>
+            <div class="detail-row">
+                <label>Status:</label>
+                <span class="status-badge ${alert.status}">${alert.status.toUpperCase()}</span>
+            </div>
+            ${alert.product_name ? `
+            <div class="detail-row">
+                <label>Product:</label>
+                <span>${alert.product_name}</span>
+            </div>
+            ` : ''}
+            <div class="detail-row">
+                <label>Message:</label>
+                <p>${alert.message}</p>
+            </div>
+            <div class="detail-row">
+                <label>Created:</label>
+                <span>${new Date(alert.created_at).toLocaleString()}</span>
+            </div>
+        </div>
+    `;
+    
+    new bootstrap.Modal(document.getElementById('alertModal')).show();
+}
+
+// Resolve alert
+async function resolveAlert(alertId) {
+    try {
+        // In a real app, this would make an API call
+        const alertIndex = alerts.findIndex(a => a._id === alertId);
+        if (alertIndex !== -1) {
+            alerts[alertIndex].status = 'resolved';
+            displayAlerts(alerts.filter(a => a.status === 'active'));
+            updateAlertStats();
+            showAlert('Alert resolved successfully', 'success');
+        }
+    } catch (error) {
+        console.error('Error resolving alert:', error);
+        showAlert('Error resolving alert', 'danger');
+    }
+}
+
+// Resolve alert from modal
+function resolveAlertFromModal() {
+    if (currentAlertId) {
+        resolveAlert(currentAlertId);
+        bootstrap.Modal.getInstance(document.getElementById('alertModal')).hide();
+    }
+}
+
+// Mark all as read
+function markAllAsRead() {
+    showAlert('All alerts marked as read', 'success');
+}
+
+// Resolve all alerts
+function resolveAllAlerts() {
+    if (confirm('Are you sure you want to resolve all active alerts?')) {
+        alerts.forEach(alert => {
+            if (alert.status === 'active') {
+                alert.status = 'resolved';
+            }
+        });
+        displayAlerts([]);
+        updateAlertStats();
+        showAlert('All alerts resolved', 'success');
+    }
+}
+
+// Refresh alerts
+function refreshAlerts() {
+    loadAlerts();
+    showAlert('Alerts refreshed', 'info');
+}
+
+// Filter alerts
+document.getElementById('priorityFilter').addEventListener('change', filterAlerts);
+document.getElementById('statusFilter').addEventListener('change', filterAlerts);
+document.getElementById('typeFilter').addEventListener('change', filterAlerts);
+
+function filterAlerts() {
+    const priority = document.getElementById('priorityFilter').value;
+    const status = document.getElementById('statusFilter').value;
+    const type = document.getElementById('typeFilter').value;
+    
+    let filteredAlerts = alerts;
+    
+    if (priority) {
+        filteredAlerts = filteredAlerts.filter(a => a.priority === priority);
+    }
+    
+    if (status) {
+        filteredAlerts = filteredAlerts.filter(a => a.status === status);
+    }
+    
+    if (type) {
+        filteredAlerts = filteredAlerts.filter(a => a.type === type);
+    }
+    
+    displayAlerts(filteredAlerts);
+}
+
+// Utility functions
+function formatTimeAgo(date) {
+    const now = new Date();
+    const alertDate = new Date(date);
+    const diffMs = now - alertDate;
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMins / 60);
+    const diffDays = Math.floor(diffHours / 24);
+    
+    if (diffMins < 60) {
+        return `${diffMins} minutes ago`;
+    } else if (diffHours < 24) {
+        return `${diffHours} hours ago`;
+    } else {
+        return `${diffDays} days ago`;
+    }
+}
+
+function showAlert(message, type) {
+    const alertDiv = document.createElement('div');
+    alertDiv.className = `alert alert-${type} alert-dismissible fade show`;
+    alertDiv.innerHTML = `
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    `;
+    
+    const container = document.querySelector('.alerts-container');
+    container.insertBefore(alertDiv, container.firstChild);
+    
+    setTimeout(() => {
+        alertDiv.remove();
+    }, 3000);
+}
+
+// Initialize
+document.addEventListener('DOMContentLoaded', function() {
+    loadAlerts();
+});
+</script>
+
+<style>
+.alerts-container {
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+.alert-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+}
+
+.filter-controls {
+    background: white;
+    padding: 1.5rem;
+    border-radius: 12px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+    margin-bottom: 2rem;
+    display: flex;
+    gap: 1rem;
+    align-items: end;
+    flex-wrap: wrap;
+}
+
+.filter-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.filter-group label {
+    font-weight: 500;
+    color: #333;
+    font-size: 0.9rem;
+}
+
+.alerts-list, .alert-history {
+    background: white;
+    padding: 1.5rem;
+    border-radius: 12px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+    margin-bottom: 2rem;
+}
+
+.list-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.5rem;
+    padding-bottom: 1rem;
+    border-bottom: 2px solid #f8f9fa;
+}
+
+.list-header h3 {
+    margin: 0;
+    color: #333;
+}
+
+.bulk-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.alert-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 1.5rem;
+    border: 1px solid #eee;
+    border-radius: 12px;
+    margin-bottom: 1rem;
+    transition: all 0.3s ease;
+}
+
+.alert-item:hover {
+    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+}
+
+.alert-item.critical {
+    border-left: 4px solid #e74c3c;
+}
+
+.alert-item.warning {
+    border-left: 4px solid #f39c12;
+}
+
+.alert-item.info {
+    border-left: 4px solid #3498db;
+}
+
+.alert-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+    color: white;
+    flex-shrink: 0;
+}
+
+.alert-item.critical .alert-icon {
+    background-color: #e74c3c;
+}
+
+.alert-item.warning .alert-icon {
+    background-color: #f39c12;
+}
+
+.alert-item.info .alert-icon {
+    background-color: #3498db;
+}
+
+.alert-content {
+    flex: 1;
+}
+
+.alert-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 0.5rem;
+}
+
+.alert-header h4 {
+    margin: 0;
+    color: #333;
+    font-size: 1.1rem;
+}
+
+.alert-time {
+    color: #666;
+    font-size: 0.8rem;
+}
+
+.alert-message {
+    color: #555;
+    margin: 0.5rem 0;
+    line-height: 1.5;
+}
+
+.alert-meta {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+}
+
+.priority-badge, .type-badge, .status-badge {
+    padding: 0.25rem 0.75rem;
+    border-radius: 20px;
+    font-size: 0.7rem;
+    font-weight: 500;
+    text-transform: uppercase;
+}
+
+.priority-badge.critical {
+    background-color: #f8d7da;
+    color: #721c24;
+}
+
+.priority-badge.warning {
+    background-color: #fff3cd;
+    color: #856404;
+}
+
+.priority-badge.info {
+    background-color: #d1ecf1;
+    color: #0c5460;
+}
+
+.type-badge {
+    background-color: #e2e3e5;
+    color: #383d41;
+}
+
+.status-badge.resolved {
+    background-color: #d4edda;
+    color: #155724;
+}
+
+.status-badge.active {
+    background-color: #fff3cd;
+    color: #856404;
+}
+
+.alert-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.no-alerts {
+    text-align: center;
+    padding: 3rem;
+    color: #666;
+}
+
+.no-alerts i {
+    font-size: 3rem;
+    color: #27ae60;
+    margin-bottom: 1rem;
+}
+
+.alert-detail .detail-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid #eee;
+}
+
+.alert-detail .detail-row:last-child {
+    border-bottom: none;
+}
+
+.alert-detail label {
+    font-weight: 500;
+    color: #333;
+    min-width: 100px;
+}
+
+.alert-detail p {
+    margin: 0;
+    line-height: 1.5;
+}
+
+@media (max-width: 768px) {
+    .filter-controls {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    
+    .list-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 1rem;
+    }
+    
+    .alert-item {
+        flex-direction: column;
+        text-align: center;
+    }
+    
+    .alert-header {
+        flex-direction: column;
+        text-align: center;
+    }
+    
+    .alert-meta {
+        justify-content: center;
+    }
+    
+    .alert-actions {
+        justify-content: center;
+        margin-top: 1rem;
+    }
+}
+</style>
+{% endblock %}
